@@ -9,24 +9,16 @@
 [![License](https://img.shields.io/packagist/l/rasuvaeff/yii3-idempotency-redis.svg)](https://github.com/rasuvaeff/yii3-idempotency-redis/blob/master/LICENSE.md)
 [English version](README.md)
 
-Redis-бэкенд идемпотентности для Yii3 API — хранилище для
-[`rasuvaeff/yii3-idempotency`](https://github.com/rasuvaeff/yii3-idempotency)
-поверх Redis/Valkey. Кросс-хостовые claim, атомарные Lua-скрипты,
-ownership-токен, фенсирующий зомби-обработчики, и серверный TTL ключей вместо
-сборщика мусора.
+Подключение [`rasuvaeff/idempotency-redis`](https://github.com/rasuvaeff/idempotency-redis) через config-plugin Yii3: биндит хранилище идемпотентности на Redis/Valkey из `params`, рядом с подключением middleware из [`rasuvaeff/yii3-idempotency`](https://github.com/rasuvaeff/yii3-idempotency). Само хранилище и исполнители скриптов живут в `rasuvaeff/idempotency-redis` (пространство имён `Rasuvaeff\IdempotencyRedis`).
 
 > Using an AI coding assistant? [llms.txt](llms.txt) contains a compact API reference you can feed to the LLM.
 
 ## Требования
 
 - PHP 8.3 – 8.6
-- `rasuvaeff/yii3-idempotency` ^2.2
-- `psr/clock` ^1.0
-- Redis-клиент, один из:
-  - `ext-redis` (phpredis) → `PhpRedisScriptRunner`
-  - `predis/predis` ^2.2 → `PredisScriptRunner` (чистый PHP)
-
-Работает с Redis 2.6+ (Lua `EVAL`) и любым Valkey.
+- `rasuvaeff/yii3-idempotency` ^3.0
+- `rasuvaeff/idempotency-redis` ^0.1
+- Клиент Redis в приложении: `ext-redis` или `predis/predis`
 
 ## Установка
 
@@ -36,18 +28,16 @@ composer require rasuvaeff/yii3-idempotency-redis
 
 ## Использование
 
-Забиндите раннер поверх собственного Redis-клиента приложения — пакет забиндит
-хранилище сам:
+Забиндите исполнитель поверх клиента Redis вашего приложения; хранилище
+биндит пакет:
 
 ```php
 // config/common/di/idempotency-redis.php
 use Predis\ClientInterface;
-use Rasuvaeff\Yii3IdempotencyRedis\IdempotencyScriptRunner;
-use Rasuvaeff\Yii3IdempotencyRedis\Redis\PredisScriptRunner;
+use Rasuvaeff\IdempotencyRedis\IdempotencyScriptRunner;
+use Rasuvaeff\IdempotencyRedis\Redis\PredisScriptRunner;
 
 return [
-    // раннер принадлежит приложению: клиент, его настройки и failover уже
-    // ваши. Пакет его не биндит никогда.
     IdempotencyScriptRunner::class => static fn (ClientInterface $client): IdempotencyScriptRunner
         => new PredisScriptRunner($client),
 ];
@@ -56,88 +46,58 @@ return [
 С `ext-redis`:
 
 ```php
-use Rasuvaeff\Yii3IdempotencyRedis\Redis\PhpRedisScriptRunner;
+use Rasuvaeff\IdempotencyRedis\Redis\PhpRedisScriptRunner;
 
 IdempotencyScriptRunner::class => static fn (\Redis $redis): IdempotencyScriptRunner
     => new PhpRedisScriptRunner($redis),
 ```
 
-`config/di.php` пакета биндит `IdempotencyStorage` из параметров (дефолты — в
-собственном `config/params.php` пакета):
+Исполнитель принадлежит приложению: у него уже есть клиент, настройки
+соединения и отказоустойчивость. Пакет его не биндит.
+
+### Конфигурация
 
 ```php
-// config/params.php (переопределение на уровне приложения)
+// config/params.php
 'rasuvaeff/yii3-idempotency-redis' => [
     'keyPrefix' => 'idempotency:',
     'claimTtlSeconds' => 3600,
 ],
 ```
 
-Рядом с ядром может стоять ровно один бэкенд — этот пакет или
-`rasuvaeff/yii3-idempotency-db`. Установка обоих валит `yiisoft/config` на
-дубликате ключа `IdempotencyStorage` — это задуманная ошибка.
-
-### Как это работает
-
-| Аспект | Поведение |
-|---|---|
-| Модель данных | Один HASH на ключ: поля claim (`fingerprint`, `claimed`, `claim_token`, `claim_deadline`) во время обработки, поля записи (`status_code`, `headers` JSON, сырой `body`, `expires_at`) после сохранения |
-| Атомарность | `claim()` / `store()` / `release()` — каждый ровно один Lua-скрипт: проверка и запись не перемежаются с другим клиентом |
-| Владение | Случайный токен на каждый claim: `store()` пишет только в свой claim, `release()` удаляет только свой |
-| Зомби-фенс | Обработчик, переживший TTL своего claim, не может перезаписать запись конкурента или удалить его claim — токен уже ничего не матчит |
-| Истечение | Серверный TTL ключа: claim ставит `claimTtlSeconds`, сохранённая запись — остаток record TTL. Никакого GC, никакого sweeper |
-| Capabilities | Реализует `ClaimedFingerprintProvider` (422 против 409 mid-flight) и `ClaimedDeadlineProvider` (`Retry-After` на in-flight 409) из ядра |
-| Кодирование body | Никакого: поля hash бинарно-безопасны, body хранится как есть |
-
-Таблицу поведения middleware (что видит клиент) см. в
-[пакете-ядре](https://github.com/rasuvaeff/yii3-idempotency#how-it-works).
-
-### Конфигурация
-
 | Параметр | По умолчанию | Значение |
 |---|---|---|
-| `keyPrefix` | `idempotency:` | Пространство имён hash: несколько приложений могут делить один Redis |
-| `claimTtlSeconds` | `3600` | Дедлайн in-flight claim. Обработчик обязан завершиться с запасом — после дедлайна ключ освобождается, и конкурент-дубликат может исполнить эффект второй раз |
+| `keyPrefix` | `idempotency:` | Пространство имён hash: несколько приложений могут делить один Redis. Непустая строка |
+| `claimTtlSeconds` | `3600` | Срок незавершённого захвата, целое число. Обработчик обязан завершиться с запасом — после срока ключ освобождается, параллельный дубликат может выполнить эффект второй раз, а опоздавший обработчик получает 409 |
 
-## Безопасность / эксплуатация
+Рядом с подключением middleware может стоять ровно один бэкенд — этот пакет
+или `rasuvaeff/yii3-idempotency-db`. Установка обоих валит `yiisoft/config`
+на дублирующемся ключе `IdempotencyStorage`, и это задуманная ошибка.
 
-- **`maxmemory-policy noeviction`** (или выделенный инстанс): любая политика
-  `volatile-*`/`allkeys-*` может эвиктнуть hash идемпотентности и
-  переоткрыть ключ — дубликат исполнит эффект второй раз. Если общий инстанс
-  обязан эвиктить, `volatile-ttl` уронит короткоживущие claim первыми —
-  худший возможный порядок.
-- **AOF-персистентность**: рестарт со снапшота RDB (или без персистентности)
-  теряет свежие claim — эффект может исполниться повторно при ретрае клиента.
-  Практический компромисс — AOF `everysec`.
-- **Асинхронная репликация**: failover может потерять последние claim.
-- **`claimTtlSeconds` ограничивает обработчик**: он должен превышать самый
-  долгий допустимый runtime обработчика, иначе поздний `store()` зомби
-  фенсится (by design — два ответа не должны доставляться никогда), а
-  дубликат уже исполнил эффект.
+## Безопасность
 
-## Public API
-
-| Класс | Описание |
-|---|---|
-| `RedisIdempotencyStorage` | `IdempotencyStorage` поверх Redis: атомарные Lua claim/store/release, обе capability ядра |
-| `IdempotencyScriptRunner` | Интерфейс: исполняет Lua-скрипт на сервере |
-| `Redis\PhpRedisScriptRunner` | Раннер поверх `ext-redis` (`\Redis`) |
-| `Redis\PredisScriptRunner` | Раннер поверх `predis/predis` |
-| `UnexpectedRedisReplyException` | Ответ не читается — key space пишет кто-то другой |
+Redis не должен вытеснять или терять эти ключи: см.
+[эксплуатационные заметки `rasuvaeff/idempotency-redis`](https://github.com/rasuvaeff/idempotency-redis#security--operations)
+(`maxmemory-policy noeviction`, AOF, смысл `claimTtlSeconds`).
 
 ## Примеры
 
-См. [examples/](examples/): подключение обоих раннеров и хранилище за
-middleware.
+В [examples/](examples/) лежит исполняемый скрипт.
 
 ## Разработка
 
 ```bash
-composer build       # validate → normalize → require-checker → cs → psalm → test
-composer test        # unit-сьют (мок раннера, Redis не нужен)
-vendor/bin/testo --suite=Integration   # нужен REDIS_HOST
-composer mutation    # нужен REDIS_HOST + pcov
+make install
+make build
+make cs-fix
+make test
+make test-coverage
+make mutation
+make release-check
 ```
+
+`make test-coverage` и `make mutation` поднимают `pcov` внутри контейнера
+`composer:2`: в базовом образе нет драйвера покрытия.
 
 ## Лицензия
 

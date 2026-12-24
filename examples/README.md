@@ -2,24 +2,9 @@
 
 | Script | Shows | Needs server? |
 |---|---|---|
-| `phpredis-wiring.php` | Constructing `RedisIdempotencyStorage` over `PhpRedisScriptRunner` (`ext-redis`) | No (lazy: no command runs) |
-| `predis-wiring.php` | The application-side DI wiring: runner over the app's predis client | No (lazy: no command runs) |
+| `wiring.php` | Loading the package `config/di.php` with application params and building the storage over a runner | No (no command runs) |
 
-Both scripts construct the storage and print its configuration. To exercise a
-real claim/store/load cycle, point the client at your Redis and follow the
-[core package's middleware wiring](https://github.com/rasuvaeff/yii3-idempotency#usage):
-
-```php
-use Rasuvaeff\Yii3Idempotency\IdempotencyMiddleware;
-
-$middleware = new IdempotencyMiddleware(
-    keyExtractor: new HeaderIdempotencyKeyExtractor(),
-    storage: $storage,          // the RedisIdempotencyStorage from an example above
-    responseFactory: $factory,
-    clock: $clock,
-    scopeResolver: new RequestAttributeScopeResolver(attribute: 'user'),
-);
+```bash
+docker run --rm -v "$PWD":/app -w /app composer:2 composer install
+docker run --rm -v "$PWD":/app -w /app composer:2 php examples/wiring.php
 ```
-
-Environment: `REDIS_HOST`/`REDIS_PORT` are only needed by the Integration
-test suite, not by these scripts.

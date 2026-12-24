@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Rasuvaeff\Yii3IdempotencyRedis\Tests\Integration;
 
 use Psr\Clock\ClockInterface;
+use Rasuvaeff\Idempotency\IdempotencyStorage;
+use Rasuvaeff\IdempotencyRedis\IdempotencyScriptRunner;
+use Rasuvaeff\IdempotencyRedis\RedisIdempotencyStorage;
 use Rasuvaeff\Understudy\Arg;
 use Rasuvaeff\Understudy\Understudy;
-use Rasuvaeff\Yii3Idempotency\IdempotencyStorage;
-use Rasuvaeff\Yii3IdempotencyRedis\IdempotencyScriptRunner;
-use Rasuvaeff\Yii3IdempotencyRedis\RedisIdempotencyStorage;
 use Testo\Assert;
 use Testo\Codecov\CoversNothing;
 use Testo\Expect;
@@ -52,7 +52,8 @@ final class ConfigWiringTest
     {
         // the constructor rejects an empty prefix, so the throw proves the
         // param reached it instead of being silently dropped
-        Expect::exception(\InvalidArgumentException::class)->withMessage('keyPrefix must not be empty');
+        Expect::exception(\InvalidArgumentException::class)
+            ->withMessage('rasuvaeff/yii3-idempotency-redis: params key "keyPrefix" must be a non-empty string');
 
         $this->resolveStorage([
             'rasuvaeff/yii3-idempotency-redis' => ['keyPrefix' => ''],
