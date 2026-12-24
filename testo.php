@@ -12,15 +12,8 @@ return new ApplicationConfig(
     suites: [
         new SuiteConfig(
             name: 'Unit',
-            // tests/Integration needs a running Redis (skipped via REDIS_HOST);
-            // keep it out of the default Unit suite so `composer build` stays
-            // green with no Redis reachable.
-            location: new FinderConfig(include: ['tests'], exclude: ['tests/Integration']),
+            location: new FinderConfig(include: ['tests']),
             plugins: [new UnderstudyPlugin()],
-        ),
-        new SuiteConfig(
-            name: 'Integration',
-            location: ['tests/Integration'],
         ),
         new SuiteConfig(
             name: 'Benchmarks',

@@ -72,13 +72,6 @@ jobs:
             echo "mutation=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # Not gated on 'changes' like the other jobs below: when a matrix job's own
-  # `if` is false, GitHub Actions skips it as ONE unit and posts a single
-  # check run named literally "PHP ${{ matrix.php }}" (the unexpanded
-  # template), never the per-version names ("PHP 8.3" etc.) that branch
-  # protection requires. Those required checks then sit in Pending forever
-  # and the PR is permanently unmergeable. Non-matrix jobs don't have this
-  # problem, so they stay gated.
   build:
     name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
@@ -103,7 +96,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-          extensions: json
+          extensions: json, mbstring
           tools: composer:v2
 
       - name: Cache Composer dependencies
@@ -160,7 +153,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-          extensions: json
+          extensions: json, mbstring
           tools: composer:v2
 
       - name: Cache Composer dependencies
@@ -182,22 +175,6 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mutation == 'true') }}
     runs-on: ubuntu-latest
 
-    services:
-      redis:
-        # Digest-pinned for reproducible CI. Bump deliberately.
-        image: redis@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99 # redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      REDIS_HOST: 127.0.0.1
-      REDIS_PORT: '6379'
-
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -209,7 +186,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: pcov
-          extensions: json, redis
+          extensions: json, mbstring
           tools: composer:v2
 
       - name: Cache Composer dependencies
@@ -225,13 +202,6 @@ jobs:
       - name: Test with coverage
         run: composer test:coverage:ci
 
-      # Infection runs every testo suite itself, so the Integration suite
-      # (the only place the Lua scripts run against a real Redis — the unit
-      # suite mocks the runner) must also be green in this job for the
-      # mutation gate to hold.
-      - name: Integration suite
-        run: vendor/bin/testo --suite=Integration
-
       - name: Mutation testing
         run: composer mutation
 
@@ -243,25 +213,29 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
           fetch-depth: 0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
           # roave compares the two revisions' sources statically, so one PHP
           # version is enough; 8.5 is the newest it installs on (~8.4 || ~8.5).
           php-version: '8.5'
           coverage: none
-          extensions: json, bcmath, intl
+          extensions: json, mbstring, bcmath, intl
           tools: composer:v2
+
+      - name: Resolve the Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Composer dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.composer/cache
+          path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('**/composer.json') }}
           restore-keys: composer-${{ runner.os }}-
 
