@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 — 2026-12-24
 
 - **Breaking: the storage moved to `rasuvaeff/idempotency-redis`.** `RedisIdempotencyStorage`, `IdempotencyScriptRunner`, both script runners and `UnexpectedRedisReplyException` now live in the framework-agnostic `rasuvaeff/idempotency-redis` under `Rasuvaeff\IdempotencyRedis` (was `Rasuvaeff\Yii3IdempotencyRedis`). This package keeps the Yii3 config-plugin wiring and requires the new one together with `rasuvaeff/yii3-idempotency` ^3.0. Replace the namespace where you bind the runner; there are no class aliases. The params key, the hash layout and the Lua scripts are unchanged: claims and records written before the upgrade are honoured after it. See `UPGRADE.md`.
 - **Changed:** `keyPrefix` must be a non-empty string and `claimTtlSeconds` an integer. A value of another type used to be cast; it now throws `InvalidArgumentException` when the container builds the storage.
