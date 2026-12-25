@@ -16,8 +16,8 @@ Yii3 config-plugin wiring for [`rasuvaeff/idempotency-redis`](https://github.com
 ## Requirements
 
 - PHP 8.3 – 8.6
-- `rasuvaeff/yii3-idempotency` ^3.0
-- `rasuvaeff/idempotency-redis` ^0.1
+- `rasuvaeff/yii3-idempotency` ^3.1
+- `rasuvaeff/idempotency-redis` ^0.2
 - A Redis client in the application: `ext-redis` or `predis/predis`
 
 ## Installation

@@ -10,8 +10,8 @@ own: the storage and the runners are in `Rasuvaeff\IdempotencyRedis` — read
 composer require rasuvaeff/yii3-idempotency-redis
 ```
 
-Pulls `rasuvaeff/yii3-idempotency` ^3.0 (middleware wiring) and
-`rasuvaeff/idempotency-redis` ^0.1.
+Pulls `rasuvaeff/yii3-idempotency` ^3.1 (middleware wiring) and
+`rasuvaeff/idempotency-redis` ^0.2.
 
 ## Rules
 
