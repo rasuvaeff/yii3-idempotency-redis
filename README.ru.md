@@ -16,8 +16,8 @@
 ## Требования
 
 - PHP 8.3 – 8.6
-- `rasuvaeff/yii3-idempotency` ^3.0
-- `rasuvaeff/idempotency-redis` ^0.1
+- `rasuvaeff/yii3-idempotency` ^3.1
+- `rasuvaeff/idempotency-redis` ^0.2
 - Клиент Redis в приложении: `ext-redis` или `predis/predis`
 
 ## Установка
