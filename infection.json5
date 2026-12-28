@@ -8,6 +8,10 @@
         "summary": "build/infection-summary.log"
     },
     "testFramework": "testo",
+    // Unit only: every package declares a Benchmarks suite (testo.php), and Infection's initial
+    // test run would execute it. A timing-sensitive benchmark fails under host load and aborts
+    // the whole mutation run (result, 2026-11-03). Benchmarks mutate nothing and kill nothing.
+    "testFrameworkOptions": "--suite=Unit",
     // 100% reachable with the Unit suite (mocked runner) plus the Integration
     // suite against a reachable Redis (REDIS_HOST): infection's own test run
     // executes every suite, so the Lua-backed storage and both script runners
